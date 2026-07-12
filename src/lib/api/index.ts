@@ -11,6 +11,10 @@ import { WebhookResource } from './resources/webhooks';
 import { EventLogResource } from './resources/event-logs';
 import { PasswordResource } from './resources/passwords';
 import { SearchResource } from './resources/search';
+import { ReleaseResource } from './resources/releases';
+import { TokenResource } from './resources/tokens';
+import { ReleaseMetadataResource } from './resources/release-metadata';
+import { ArtifactResource } from './resources/artifacts';
 
 export class KeygenApi {
   public licenses: LicenseResource;
@@ -25,6 +29,10 @@ export class KeygenApi {
   public eventLogs: EventLogResource;
   public passwords: PasswordResource;
   public search: SearchResource;
+  public releases: ReleaseResource;
+  public tokens: TokenResource;
+  public releaseMetadata: ReleaseMetadataResource;
+  public artifacts: ArtifactResource;
 
   constructor(private client: KeygenClient) {
     this.licenses = new LicenseResource(client);
@@ -39,6 +47,10 @@ export class KeygenApi {
     this.eventLogs = new EventLogResource(client);
     this.passwords = new PasswordResource(client);
     this.search = new SearchResource(client);
+    this.releases = new ReleaseResource(client);
+    this.tokens = new TokenResource(client);
+    this.releaseMetadata = new ReleaseMetadataResource(client);
+    this.artifacts = new ArtifactResource(client);
   }
 
   /**
@@ -103,3 +115,7 @@ export { WebhookResource } from './resources/webhooks';
 export { EventLogResource } from './resources/event-logs';
 export { PasswordResource } from './resources/passwords';
 export { SearchResource } from './resources/search';
+export { ReleaseResource } from './resources/releases';
+export { TokenResource } from './resources/tokens';
+export { ReleaseMetadataResource } from './resources/release-metadata';
+export { ArtifactResource } from './resources/artifacts';

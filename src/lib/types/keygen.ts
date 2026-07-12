@@ -209,6 +209,128 @@ export interface Entitlement extends KeygenResource {
   };
 }
 
+// Result of validating a licence: `valid` plus a machine-readable code
+// (EXPIRED, SUSPENDED, NO_MACHINE, TOO_MANY_MACHINES, …) and a readable detail.
+export interface LicenseValidation extends KeygenResponse<License> {
+  meta?: {
+    ts?: string;
+    valid: boolean;
+    detail: string;
+    code: string;
+    scope?: Record<string, unknown>;
+  };
+}
+
+// A signed licence file: the client verifies `certificate` offline.
+export interface LicenseFile extends KeygenResource {
+  type: 'license-files';
+  attributes: {
+    certificate: string;
+    algorithm: string;
+    /** Seconds the file stays valid without contacting the server. */
+    ttl: number | null;
+    issued: string;
+    expiry: string | null;
+  };
+}
+
+// A single webhook delivery attempt.
+export interface WebhookEventRecord extends KeygenResource {
+  type: 'webhook-events';
+  attributes: {
+    endpoint: string;
+    event: string;
+    payload?: string;
+    status: 'DELIVERING' | 'DELIVERED' | 'FAILING' | 'FAILED';
+    lastResponseCode?: number | null;
+    lastResponseBody?: string | null;
+    created: string;
+    updated: string;
+  };
+}
+
+// Release metadata — Keygen derives these from uploaded artifacts.
+export interface ReleasePlatform extends KeygenResource {
+  type: 'platforms';
+  attributes: { key: string; created: string; updated: string };
+}
+
+export interface ReleaseArch extends KeygenResource {
+  type: 'arches';
+  attributes: { key: string; created: string; updated: string };
+}
+
+export interface ReleaseChannelRecord extends KeygenResource {
+  type: 'channels';
+  attributes: { key: string; name?: string; created: string; updated: string };
+}
+
+export interface ReleaseEngine extends KeygenResource {
+  type: 'engines';
+  attributes: { key: string; name?: string; created: string; updated: string };
+}
+
+// A pooled licence key (policies with usePool draw from these).
+export interface PooledKey extends KeygenResource {
+  type: 'keys';
+  attributes: { key: string; created: string; updated: string };
+}
+
+// Token
+export interface Token extends KeygenResource {
+  type: 'tokens';
+  attributes: {
+    kind: string;
+    /** Only returned when the token is first created — it cannot be read back. */
+    token?: string;
+    name?: string;
+    expiry?: string | null;
+    permissions?: string[];
+    created: string;
+    updated: string;
+  };
+}
+
+// Release
+export type ReleaseChannel = 'stable' | 'rc' | 'beta' | 'alpha' | 'dev';
+export type ReleaseStatus = 'DRAFT' | 'PUBLISHED' | 'YANKED';
+
+export interface Release extends KeygenResource {
+  type: 'releases';
+  attributes: {
+    name?: string;
+    description?: string;
+    version: string;
+    channel: ReleaseChannel;
+    status: ReleaseStatus;
+    tag?: string;
+    metadata?: Record<string, unknown>;
+    created: string;
+    updated: string;
+    yanked?: string;
+  };
+}
+
+// Release Artifact
+export type ArtifactStatus = 'WAITING' | 'PROCESSING' | 'UPLOADED' | 'FAILED' | 'YANKED';
+
+export interface ReleaseArtifact extends KeygenResource {
+  type: 'artifacts';
+  attributes: {
+    filename: string;
+    filetype?: string | null;
+    filesize?: number | null;
+    platform?: string | null;
+    arch?: string | null;
+    signature?: string | null;
+    checksum?: string | null;
+    status: ArtifactStatus;
+    metadata?: Record<string, unknown>;
+    created: string;
+    updated: string;
+  };
+}
+
 // Process
 export interface Process extends KeygenResource {
   type: 'processes';
@@ -364,4 +486,19 @@ export interface WebhookFilters extends PaginationOptions {
   enabled?: boolean;
   url?: string;
   subscriptions?: string[];
+}
+
+export interface ReleaseFilters extends PaginationOptions {
+  product?: string;
+  channel?: ReleaseChannel;
+  status?: ReleaseStatus;
+}
+
+export interface ArtifactFilters extends PaginationOptions {
+  release?: string;
+  product?: string;
+  platform?: string;
+  arch?: string;
+  filetype?: string;
+  status?: ArtifactStatus;
 }
