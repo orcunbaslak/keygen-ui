@@ -13,6 +13,10 @@ export class LicenseResource {
     };
 
     // Add filter parameters
+    if (filters.owner) params.owner = filters.owner;
+    if (filters.expiresWithin) params.expires = { within: filters.expiresWithin };
+    if (filters.expired !== undefined) params.expired = filters.expired;
+    if (filters.order) params.order = filters.order;
     if (filters.user) params.user = filters.user;
     if (filters.policy) params.policy = filters.policy;
     if (filters.group) params.group = filters.group;

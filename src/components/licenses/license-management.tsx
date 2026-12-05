@@ -2,7 +2,16 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getKeygenApi } from '@/lib/api'
-import { License } from '@/lib/types/keygen'
+import { License, Product, User } from '@/lib/types/keygen'
+import {
+  activeFilterCount,
+  DEFAULT_LIST_FILTERS,
+  EXPIRY_OPTIONS,
+  toLicenseFilters,
+  type ExpiryFilter,
+  type LicenseListFilters,
+  type SortOrder,
+} from '@/lib/licenses/list-filters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -51,6 +60,7 @@ import {
   ChevronsRight,
   X,
   Loader2,
+  ArrowUpDown,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { handleLoadError, handleCrudError } from '@/lib/utils/error-handling'
@@ -76,6 +86,16 @@ export function LicenseManagement() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [listFilters, setListFilters] = useState<LicenseListFilters>(DEFAULT_LIST_FILTERS)
+  const setFilter = <K extends keyof LicenseListFilters>(key: K, value: LicenseListFilters[K]) =>
+    setListFilters(prev => ({ ...prev, [key]: value }))
+  const filtersActive = activeFilterCount(listFilters) + (statusFilter !== 'all' ? 1 : 0)
+  // Choices for the Product and Owner filters
+  const [productOptions, setProductOptions] = useState<Product[]>([])
+  const [ownerOptions, setOwnerOptions] = useState<User[]>([])
+  // Only the newest request may fill the table: a filter or search change
+  // starts a new one while the previous may still be loading.
+  const latestRequest = useRef(0)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [selectedLicense, setSelectedLicense] = useState<License | null>(null)
@@ -139,6 +159,8 @@ export function LicenseManagement() {
 
   // Unified data loader: handles both search and browse modes
   const loadData = useCallback(async () => {
+    const request = ++latestRequest.current
+    const isLatest = () => request === latestRequest.current
     try {
       setLoading(true)
       const searchQuery = debouncedSearch ? buildSearchQuery(debouncedSearch) : null
@@ -153,6 +175,7 @@ export function LicenseManagement() {
           op: 'OR',
           page: { size: pageSize, number: currentPage },
         })
+        if (!isLatest()) return
         setLicenses(response.data || [])
         setTotalCount(response.meta?.count ?? (response.data?.length || 0))
       } else {
@@ -160,17 +183,19 @@ export function LicenseManagement() {
         setIsSearchMode(false)
         const response = await api.licenses.list({
           page: { size: pageSize, number: currentPage },
-          ...(statusFilter !== 'all' && { status: statusFilter as License['attributes']['status'] })
+          ...(statusFilter !== 'all' && { status: statusFilter as License['attributes']['status'] }),
+          ...toLicenseFilters(listFilters),
         })
+        if (!isLatest()) return
         setLicenses(response.data || [])
         setTotalCount(response.meta?.count ?? (response.data?.length || 0))
       }
     } catch (error: unknown) {
-      handleLoadError(error, 'licenses')
+      if (isLatest()) handleLoadError(error, 'licenses')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [api.licenses, api.search, pageSize, currentPage, statusFilter, debouncedSearch, buildSearchQuery])
+  }, [api.licenses, api.search, pageSize, currentPage, statusFilter, listFilters, debouncedSearch, buildSearchQuery])
 
   // Load data whenever dependencies change
   useEffect(() => {
@@ -180,7 +205,25 @@ export function LicenseManagement() {
   // Reset to page 1 when filters or search change
   useEffect(() => {
     setCurrentPage(1)
-  }, [statusFilter, pageSize, debouncedSearch])
+  }, [statusFilter, listFilters, pageSize, debouncedSearch])
+
+  // Choices for the Product and Owner filters
+  useEffect(() => {
+    Promise.all([api.products.list({ limit: 100 }), api.users.list({ limit: 100 })])
+      .then(([products, users]) => {
+        setProductOptions(products.data || [])
+        setOwnerOptions(users.data || [])
+      })
+      .catch(() => {}) // the filters just offer fewer choices
+  }, [api.products, api.users])
+
+  // Links such as /licenses?expires=30d open filtered. Read after mount:
+  // the server render has no URL to read.
+  useEffect(() => {
+    const expires = new URLSearchParams(window.location.search).get('expires')
+    const option = EXPIRY_OPTIONS.find((o) => o.value === expires && o.value !== 'any')
+    if (option) setListFilters(prev => ({ ...prev, expiry: option.value }))
+  }, [])
 
   // Display data
   const displayLicenses = licenses
@@ -327,7 +370,7 @@ export function LicenseManagement() {
           <CardContent>
             <div className="text-2xl font-bold">{totalCount}</div>
             <p className="text-xs text-muted-foreground">
-              {isSearchMode ? `${totalCount} matching search` : 'All licenses'}
+              {isSearchMode ? `${totalCount} matching search` : filtersActive > 0 ? 'Matching filters' : 'All licenses'}
             </p>
           </CardContent>
         </Card>
@@ -364,8 +407,8 @@ export function LicenseManagement() {
       </div>
 
       {/* Search and Filters */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[260px] flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             ref={searchInputRef}
@@ -408,7 +451,66 @@ export function LicenseManagement() {
             <SelectItem value="inactive">Inactive</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={listFilters.product} onValueChange={(v) => setFilter('product', v)}>
+          <SelectTrigger className="w-[170px]" aria-label="Filter by product">
+            <SelectValue placeholder="All products" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All products</SelectItem>
+            {productOptions.map((p) => (
+              <SelectItem key={p.id} value={p.id}>{p.attributes.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={listFilters.owner} onValueChange={(v) => setFilter('owner', v)}>
+          <SelectTrigger className="w-[190px]" aria-label="Filter by owner">
+            <SelectValue placeholder="All owners" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All owners</SelectItem>
+            {ownerOptions.map((u) => (
+              <SelectItem key={u.id} value={u.id}>{u.attributes.email}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={listFilters.expiry} onValueChange={(v) => setFilter('expiry', v as ExpiryFilter)}>
+          <SelectTrigger className="w-[200px]" aria-label="Filter by expiry">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {EXPIRY_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={listFilters.sort} onValueChange={(v) => setFilter('sort', v as SortOrder)}>
+          {/* Keygen can only sort by creation date */}
+          <SelectTrigger className="w-[170px]" aria-label="Sort">
+            <ArrowUpDown className="mr-2 h-4 w-4" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest first</SelectItem>
+            <SelectItem value="oldest">Oldest first</SelectItem>
+          </SelectContent>
+        </Select>
+        {filtersActive > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setStatusFilter('all')
+              setListFilters(prev => ({ ...DEFAULT_LIST_FILTERS, sort: prev.sort }))
+            }}
+          >
+            <X className="mr-1 h-3.5 w-3.5" />
+            Clear filters ({filtersActive})
+          </Button>
+        )}
       </div>
+      {isSearchMode && filtersActive > 0 && (
+        <p className="-mt-3 text-xs text-muted-foreground">Filters are not applied while searching.</p>
+      )}
 
       {/* Licenses Table */}
       <Card>
@@ -572,7 +674,7 @@ export function LicenseManagement() {
                         <Key className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
                         <div className="text-sm font-medium">No licenses found</div>
                         <div className="text-xs text-muted-foreground">
-                          {searchTerm || statusFilter !== 'all'
+                          {searchTerm || filtersActive > 0
                             ? 'Try adjusting your search or filters'
                             : 'Get started by creating your first license'
                           }
