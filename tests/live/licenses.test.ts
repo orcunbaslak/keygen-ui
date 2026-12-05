@@ -43,17 +43,14 @@ describe.skipIf(!url)('license lifecycle against a live Keygen', () => {
       return (e as Error).message
     }
   }
-  // Nothing the dashboard offers is refused, and Suspend/Reinstate are
-  // offered exactly when Keygen takes them. (Renew is held back until a
-  // license is expiring, though Keygen would renew early - a menu choice.)
+  // Every action is offered exactly when Keygen accepts it.
   const offeredMatchesKeygen = async (id: string) => {
     for (const action of ['suspend', 'reinstate', 'renew'] as const) {
       const before = await reload(id)
       const offered = licenseActions(before)[action]
       const accepted = (await attempt(id, action)) === 'ok'
       const seen = { status: before.attributes.status, action, offered, accepted }
-      if (offered) expect(seen).toMatchObject({ accepted: true })
-      if (action !== 'renew') expect(seen).toMatchObject({ accepted: offered })
+      expect(seen).toMatchObject({ accepted: offered })
       if (accepted && action === 'suspend') await attempt(id, 'reinstate')
       if (accepted && action === 'reinstate') await attempt(id, 'suspend')
     }
@@ -105,10 +102,26 @@ describe.skipIf(!url)('license lifecycle against a live Keygen', () => {
     ['expiring', 'timed', { expiry: new Date(Date.now() + 2 * DAY * 1000).toISOString() }, false],
     ['expired', 'timed', { expiry: new Date(Date.now() - DAY * 1000).toISOString() }, false],
     ['suspended', 'timed', {}, true],
-  ] as const)('on a license that is %s, Keygen accepts everything the menu offers', async (_name, kind, attributes, suspend) => {
+    ['perpetual (no expiry)', 'perpetual', {}, false],
+  ] as const)('on a license that is %s, the menu offers exactly what Keygen accepts', async (_name, kind, attributes, suspend) => {
     const l = await license(policy[kind], attributes)
     if (suspend) await attempt(l.id, 'suspend')
     await offeredMatchesKeygen(l.id)
+  })
+
+  it('on a banned license (its owner is banned), the menu offers exactly what Keygen accepts', async () => {
+    const user = (await post<{ id: string }>('users', { data: { type: 'users', attributes: { email: `live-test-${Date.now()}@example.com` } } })).data!
+    try {
+      const l = (await post<License>('licenses', { data: { type: 'licenses', relationships: {
+        policy: { data: { type: 'policies', id: policy.timed } },
+        owner: { data: { type: 'users', id: user.id } },
+      } } })).data!
+      await post(`users/${user.id}/actions/ban`)
+      expect((await reload(l.id)).attributes.status).toBe('BANNED')
+      await offeredMatchesKeygen(l.id)
+    } finally {
+      await kg.request(`users/${user.id}`, { method: 'DELETE' }).catch(() => {})
+    }
   })
 
   it("Keygen's reason for refusing to renew a perpetual license reaches the caller", async () => {
