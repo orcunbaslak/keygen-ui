@@ -75,8 +75,8 @@ export interface User extends KeygenResource {
     fullName?: string;
     email: string;
     role: 'admin' | 'developer' | 'sales-agent' | 'support-agent' | 'read-only' | 'user';
-    status: 'active' | 'inactive' | 'banned';
-    banned?: boolean; // Legacy property for backward compatibility
+    /** Keygen sends uppercase. A banned user has status BANNED; there is no `banned` attribute. */
+    status: 'ACTIVE' | 'INACTIVE' | 'BANNED';
     lastSignedInAt?: string;
     created: string;
     updated: string;
@@ -281,6 +281,21 @@ export interface ApiRequestOptions {
 }
 
 // Pagination
+// Token
+export interface Token extends KeygenResource {
+  type: 'tokens';
+  attributes: {
+    /** e.g. admin-token, product-token, user-token, activation-token */
+    kind: string;
+    /** Only returned when the token is created; it cannot be read back. */
+    token?: string;
+    name?: string | null;
+    expiry?: string | null;
+    created: string;
+    updated: string;
+  };
+}
+
 export interface PaginationOptions {
   page?: {
     size?: number;

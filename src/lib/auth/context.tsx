@@ -20,11 +20,11 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-async function storeTokenInCookie(token: string): Promise<void> {
+async function storeTokenInCookie(token: string, tokenId: string): Promise<void> {
   await fetch('/api/auth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, tokenId }),
   });
 }
 
@@ -95,10 +95,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       // Authenticate via the API client to get a token
       const api = getKeygenApi();
-      const token = await api.authenticate(email, password, 'Keygen UI Session');
+      const { token, id } = await api.authenticate(email, password, 'Keygen UI Session');
 
-      // Store token in httpOnly cookie (secure, not accessible to JS)
-      await storeTokenInCookie(token);
+      // Store token in httpOnly cookie (secure, not accessible to JS), with
+      // its id so signing out can revoke it
+      await storeTokenInCookie(token, id);
 
       // Also set it on the client for the current session's API calls
       api.setToken(token);

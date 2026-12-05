@@ -11,6 +11,7 @@ import { WebhookResource } from './resources/webhooks';
 import { EventLogResource } from './resources/event-logs';
 import { PasswordResource } from './resources/passwords';
 import { SearchResource } from './resources/search';
+import { TokenResource } from './resources/tokens';
 
 export class KeygenApi {
   public licenses: LicenseResource;
@@ -25,6 +26,7 @@ export class KeygenApi {
   public eventLogs: EventLogResource;
   public passwords: PasswordResource;
   public search: SearchResource;
+  public tokens: TokenResource;
 
   constructor(private client: KeygenClient) {
     this.licenses = new LicenseResource(client);
@@ -39,6 +41,7 @@ export class KeygenApi {
     this.eventLogs = new EventLogResource(client);
     this.passwords = new PasswordResource(client);
     this.search = new SearchResource(client);
+    this.tokens = new TokenResource(client);
   }
 
   /**
@@ -51,7 +54,7 @@ export class KeygenApi {
   /**
    * Authenticate with email and password
    */
-  async authenticate(email: string, password: string, tokenName = 'Keygen UI Token'): Promise<string> {
+  async authenticate(email: string, password: string, tokenName = 'Keygen UI Token'): Promise<{ token: string; id: string }> {
     return this.client.authenticate(email, password, tokenName);
   }
 
