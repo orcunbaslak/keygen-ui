@@ -310,6 +310,14 @@ export interface KeygenListResponse<T = unknown> extends KeygenResponse<T[]> {
 
 // Filter options for different resources
 export interface LicenseFilters extends PaginationOptions {
+  /** The license's owner (a user id). `user` also matches attached users. */
+  owner?: string;
+  /** Not yet expired, expiring within this window, e.g. '30d', '7d', '90d'. */
+  expiresWithin?: string;
+  /** true: only expired licenses; false: only unexpired ones. */
+  expired?: boolean;
+  /** By creation date; Keygen can sort on nothing else. Default 'desc'. */
+  order?: 'asc' | 'desc';
   user?: string;
   policy?: string;
   group?: string;
