@@ -56,6 +56,10 @@ import { toast } from 'sonner'
 import { handleLoadError, handleCrudError } from '@/lib/utils/error-handling'
 import { CreateLicenseDialog } from './create-license-dialog'
 import { DeleteLicenseDialog } from './delete-license-dialog'
+import { bulkTargets, runBulk, type BulkAction } from '@/lib/licenses/bulk'
+import { licensesToCsv } from '@/lib/licenses/csv'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EditLicenseDialog } from './edit-license-dialog'
 
 const PAGE_SIZES = [10, 25, 50, 100] as const
@@ -193,6 +197,86 @@ export function LicenseManagement() {
   const handleRefresh = useCallback(async () => {
     await loadData()
   }, [loadData])
+
+  // Selection is per page: a new page, filter or search starts it over.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  useEffect(() => { setSelectedIds(new Set()) }, [licenses])
+  const selected = licenses.filter((l) => selectedIds.has(l.id))
+  const allOnPageSelected = licenses.length > 0 && selected.length === licenses.length
+  const toggleSelected = (id: string, on: boolean) =>
+    setSelectedIds((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next })
+  const toggleAll = (on: boolean) => setSelectedIds(on ? new Set(licenses.map((l) => l.id)) : new Set())
+
+  const [bulkConfirm, setBulkConfirm] = useState<BulkAction | null>(null)
+  const [bulkRunning, setBulkRunning] = useState(false)
+  const BULK_VERB: Record<BulkAction, { label: string; past: string; run: (id: string) => Promise<unknown> }> = {
+    suspend: { label: 'Suspend', past: 'suspended', run: (id) => api.licenses.suspend(id) },
+    reinstate: { label: 'Reinstate', past: 'reinstated', run: (id) => api.licenses.reinstate(id) },
+    renew: { label: 'Renew', past: 'renewed', run: (id) => api.licenses.renew(id) },
+  }
+
+  const runBulkAction = async (action: BulkAction) => {
+    const targets = bulkTargets(selected, action)
+    const verb = BULK_VERB[action]
+    setBulkRunning(true)
+    try {
+      const { succeeded, failed } = await runBulk(targets, (l) => verb.run(l.id))
+      if (failed.length === 0) {
+        toast.success(`${succeeded.length} license${succeeded.length === 1 ? '' : 's'} ${verb.past}`)
+      } else {
+        toast.error(`${failed.length} of ${targets.length} could not be ${verb.past}`, {
+          description: failed.slice(0, 3).map((f) => f.item.attributes.name || f.item.attributes.key.slice(0, 13)).join(', ') + (failed.length > 3 ? '…' : ''),
+        })
+      }
+      await handleRefresh()
+    } finally {
+      setBulkRunning(false)
+      setBulkConfirm(null)
+    }
+  }
+
+  const [exporting, setExporting] = useState(false)
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      let rows: License[]
+      if (selected.length > 0) {
+        rows = selected
+      } else if (isSearchMode) {
+        rows = licenses // search results are not filterable server-side
+      } else {
+        rows = []
+        for (let page = 1; ; page++) {
+          const res = await api.licenses.list({
+            page: { size: 100, number: page },
+            ...(statusFilter !== 'all' && { status: statusFilter as License['attributes']['status'] }),
+          })
+          rows.push(...(res.data || []))
+          if (!res.data || res.data.length < 100) break
+        }
+      }
+      const [users, policies] = await Promise.all([
+        api.users.list({ limit: 100 }).then((r) => r.data || []).catch(() => []),
+        api.policies.list({ limit: 100 }).then((r) => r.data || []).catch(() => []),
+      ])
+      const csv = licensesToCsv(rows, {
+        owners: Object.fromEntries(users.map((u) => [u.id, u.attributes.email])),
+        policies: Object.fromEntries(policies.map((p) => [p.id, p.attributes.name])),
+      })
+      // The BOM makes Excel read the file as UTF-8.
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `licenses-${new Date().toISOString().slice(0, 10)}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success(`Exported ${rows.length} license${rows.length === 1 ? '' : 's'}`)
+    } catch (error: unknown) {
+      handleLoadError(error, 'licenses')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
@@ -423,18 +507,45 @@ export function LicenseManagement() {
                 }
               </CardDescription>
             </div>
-            {isSearchMode && (
-              <Badge variant="secondary" className="text-xs">
-                Search results
-              </Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {isSearchMode && (
+                <Badge variant="secondary" className="text-xs">
+                  Search results
+                </Badge>
+              )}
+              <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting || totalCount === 0}>
+                {exporting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
+                {selected.length > 0 ? `Export ${selected.length} selected` : 'Export CSV'}
+              </Button>
+            </div>
           </div>
+          {selected.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="toolbar" aria-label="Bulk actions">
+              <span className="mr-1 font-medium">{selected.length} selected</span>
+              {(['suspend', 'reinstate', 'renew'] as const).map((action) => {
+                const n = bulkTargets(selected, action).length
+                return (
+                  <Button key={action} size="sm" variant="outline" disabled={n === 0 || bulkRunning} onClick={() => setBulkConfirm(action)}>
+                    {BULK_VERB[action].label} ({n})
+                  </Button>
+                )
+              })}
+              <Button size="sm" variant="ghost" onClick={() => toggleAll(false)}>Clear</Button>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="px-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-6">License Key</TableHead>
+                <TableHead className="w-10 pl-6">
+                  <Checkbox
+                    aria-label="Select all on this page"
+                    checked={allOnPageSelected ? true : selected.length > 0 ? 'indeterminate' : false}
+                    onCheckedChange={(v) => toggleAll(v === true)}
+                  />
+                </TableHead>
+                <TableHead>License Key</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Usage</TableHead>
@@ -448,7 +559,8 @@ export function LicenseManagement() {
                 // Skeleton loading rows
                 Array.from({ length: pageSize > 10 ? 10 : pageSize }).map((_, i) => (
                   <TableRow key={`skeleton-${i}`}>
-                    <TableCell className="pl-6">
+                    <TableCell className="pl-6"><Skeleton className="h-4 w-4 rounded" /></TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
                         <Skeleton className="h-5 w-40" />
                         <Skeleton className="h-6 w-6 rounded" />
@@ -464,8 +576,15 @@ export function LicenseManagement() {
                 ))
               ) : displayLicenses.length > 0 ? (
                 displayLicenses.map((license) => (
-                  <TableRow key={license.id} className="group">
+                  <TableRow key={license.id} className="group" data-state={selectedIds.has(license.id) ? 'selected' : undefined}>
                     <TableCell className="pl-6">
+                      <Checkbox
+                        aria-label={`Select ${license.attributes.name || license.attributes.key}`}
+                        checked={selectedIds.has(license.id)}
+                        onCheckedChange={(v) => toggleSelected(license.id, v === true)}
+                      />
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
                         <code className="text-sm bg-muted px-1.5 py-0.5 rounded font-mono">
                           {license.attributes.key.substring(0, 20)}...
@@ -566,7 +685,7 @@ export function LicenseManagement() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={8}>
                     <div className="flex items-center justify-center h-32">
                       <div className="text-center">
                         <Key className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
@@ -706,6 +825,33 @@ export function LicenseManagement() {
           onLicenseUpdated={handleRefresh}
         />
       )}
+
+      {/* Bulk action confirmation */}
+      {bulkConfirm && (() => {
+        const n = bulkTargets(selected, bulkConfirm).length
+        const skipped = selected.length - n
+        const why: Record<BulkAction, string> = {
+          suspend: 'already suspended',
+          reinstate: 'not suspended',
+          renew: 'no expiry to extend',
+        }
+        return (
+          <ConfirmDialog
+            open
+            onOpenChange={(open) => { if (!open && !bulkRunning) setBulkConfirm(null) }}
+            title={`${BULK_VERB[bulkConfirm].label} ${n} license${n === 1 ? '' : 's'}?`}
+            description={[
+              bulkConfirm === 'suspend' && 'Suspended licenses fail validation until reinstated.',
+              bulkConfirm === 'renew' && 'Each license is extended by its policy\'s duration.',
+              skipped > 0 && `${skipped} selected license${skipped === 1 ? '' : 's'} will be skipped (${why[bulkConfirm]}).`,
+            ].filter(Boolean).join(' ')}
+            confirmLabel={BULK_VERB[bulkConfirm].label}
+            destructive={bulkConfirm === 'suspend'}
+            loading={bulkRunning}
+            onConfirm={() => runBulkAction(bulkConfirm)}
+          />
+        )
+      })()}
     </div>
   )
 }
