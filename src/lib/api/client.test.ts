@@ -51,3 +51,22 @@ describe('KeygenClient errors', () => {
     expect(isNetworkError(await client(true).request('me').catch((e) => e))).toBe(true)
   })
 })
+
+describe('KeygenClient list counts', () => {
+  it("a limit is sent as the first page, so Keygen includes the list's count", async () => {
+    const c = client(true)
+    expect(c.buildPaginationParams({ limit: 1 })).toEqual({ page: { size: 1, number: 1 } })
+    expect(c.buildPaginationParams({ limit: 5, page: { size: 25, number: 2 } })).toEqual({ page: { size: 25, number: 2 } })
+  })
+
+  it('surfaces links.meta.count as meta.count', async () => {
+    vi.stubGlobal('fetch', respond(200, { data: [{ id: 'a' }], links: { meta: { pages: 32, count: 32 } } }))
+    const res = await client(true).request('licenses', { params: { page: { size: 1, number: 1 } } })
+    expect(res.meta).toEqual({ pages: 32, count: 32 })
+  })
+
+  it('keeps a meta Keygen did send', async () => {
+    vi.stubGlobal('fetch', respond(200, { data: [], meta: { count: 3 }, links: { meta: { count: 9 } } }))
+    expect((await client(true).request('licenses')).meta).toEqual({ count: 3 })
+  })
+})
