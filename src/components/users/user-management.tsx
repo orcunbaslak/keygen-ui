@@ -51,6 +51,10 @@ import { handleLoadError, handleCrudError } from '@/lib/utils/error-handling'
 import { CreateUserDialog } from './create-user-dialog'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 
+// Keygen marks a banned user with status BANNED; it sends no `banned`
+// attribute, so reading one showed every user as Active and never offered Unban.
+const isBanned = (user: User) => String(user.attributes.status).toUpperCase() === 'BANNED'
+
 export function UserManagement() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
@@ -86,8 +90,8 @@ export function UserManagement() {
       user.attributes.lastName?.toLowerCase().includes(searchTerm.toLowerCase())
     
     const matchesStatus = statusFilter === 'all' || 
-      (statusFilter === 'active' && !user.attributes.banned) ||
-      (statusFilter === 'banned' && user.attributes.banned)
+      (statusFilter === 'active' && !isBanned(user)) ||
+      (statusFilter === 'banned' && isBanned(user))
     
     return matchesSearch && matchesStatus
   })
@@ -114,7 +118,7 @@ export function UserManagement() {
 
   const handleBanUser = (user: User) => {
     setPendingUser(user)
-    setPendingAction(user.attributes.banned ? 'unban' : 'ban')
+    setPendingAction(isBanned(user) ? 'unban' : 'ban')
     setConfirmBanOpen(true)
   }
 
@@ -205,7 +209,7 @@ export function UserManagement() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {users.filter(u => !u.attributes.banned).length}
+              {users.filter(u => !isBanned(u)).length}
             </div>
             <p className="text-xs text-muted-foreground">
               Active users
@@ -219,7 +223,7 @@ export function UserManagement() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {users.filter(u => u.attributes.banned).length}
+              {users.filter(u => isBanned(u)).length}
             </div>
             <p className="text-xs text-muted-foreground">
               Banned users
@@ -326,10 +330,10 @@ export function UserManagement() {
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className={`${getStatusColor(user.attributes.banned || false)} flex items-center gap-1 w-fit`}
+                        className={`${getStatusColor(isBanned(user))} flex items-center gap-1 w-fit`}
                       >
-                        {getStatusIcon(user.attributes.banned || false)}
-                        {user.attributes.banned ? 'Banned' : 'Active'}
+                        {getStatusIcon(isBanned(user))}
+                        {isBanned(user) ? 'Banned' : 'Active'}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -359,7 +363,7 @@ export function UserManagement() {
                             Edit User
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleBanUser(user)}>
-                            {user.attributes.banned ? (
+                            {isBanned(user) ? (
                               <>
                                 <CheckCircle className="mr-2 h-4 w-4" />
                                 Unban User
