@@ -146,25 +146,6 @@ export class WebhookResource {
   }
 
   /**
-   * Test a webhook by sending a test event
-   */
-  async test(id: string, eventType = 'webhook.test'): Promise<KeygenResponse<unknown>> {
-    const body = {
-      data: {
-        type: 'webhook-events',
-        attributes: {
-          event: eventType,
-        },
-      },
-    };
-
-    return this.client.request(`webhook-endpoints/${id}/actions/test`, {
-      method: 'POST',
-      body,
-    });
-  }
-
-  /**
    * Get webhook delivery logs
    */
   async getDeliveries(id: string, options: {

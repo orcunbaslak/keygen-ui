@@ -75,8 +75,8 @@ export interface User extends KeygenResource {
     fullName?: string;
     email: string;
     role: 'admin' | 'developer' | 'sales-agent' | 'support-agent' | 'read-only' | 'user';
-    status: 'active' | 'inactive' | 'banned';
-    banned?: boolean; // Legacy property for backward compatibility
+    /** Keygen sends uppercase. A banned user has status BANNED; there is no `banned` attribute. */
+    status: 'ACTIVE' | 'INACTIVE' | 'BANNED';
     lastSignedInAt?: string;
     created: string;
     updated: string;
