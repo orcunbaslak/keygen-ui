@@ -35,13 +35,20 @@ export function handleCrudError(
 ): void {
   console.error(`Failed to ${operation} ${resourceType}:`, error)
 
+  // A custom message replaces the headline, not the reason: Keygen's own
+  // detail (e.g. "is not suspended") goes underneath, or the user is told
+  // only that something failed.
+  const reason = isUnprocessableEntityError(error) ? getCombinedErrorMessage(error) : getErrorMessage(error)
+  const showError = (message: string) =>
+    toast.error(message, options?.customMessage && reason && reason !== message ? { description: reason } : undefined)
+
   if (isNotFoundError(error)) {
     const message = options?.customMessage || `${resourceType} not found - it may have been deleted`
     if (options?.onNotFound) {
       options.onNotFound()
     }
     if (shouldShowToast(error)) {
-      toast.error(message)
+      showError(message)
     }
     return
   }
@@ -54,7 +61,7 @@ export function handleCrudError(
       options.onValidation(message)
     }
     if (shouldShowToast(error)) {
-      toast.error(message)
+      showError(message)
     }
     return
   }
@@ -65,7 +72,7 @@ export function handleCrudError(
       options.onForbidden()
     }
     if (shouldShowToast(error)) {
-      toast.error(message)
+      showError(message)
     }
     return
   }
@@ -90,7 +97,7 @@ export function handleCrudError(
   if (isKeygenApiError(error)) {
     const message = options?.customMessage || `Failed to ${operation} ${resourceType.toLowerCase()}: ${getErrorMessage(error)}`
     if (shouldShowToast(error)) {
-      toast.error(message)
+      showError(message)
     }
     return
   }
@@ -98,7 +105,7 @@ export function handleCrudError(
   // Fallback for any other error types
   const message = options?.customMessage || `Failed to ${operation} ${resourceType.toLowerCase()}: ${getErrorMessage(error)}`
   if (shouldShowToast(error)) {
-    toast.error(message)
+    showError(message)
   }
 }
 

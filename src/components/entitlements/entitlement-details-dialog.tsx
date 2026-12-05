@@ -151,8 +151,8 @@ export function EntitlementDetailsDialog({
                           {license.attributes.key}
                         </p>
                         <div className="flex items-center gap-2">
-                          <Badge variant={license.attributes.status === 'active' ? 'default' : 'secondary'}>
-                            {license.attributes.status}
+                          <Badge variant={license.attributes.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                            {license.attributes.status.toLowerCase()}
                           </Badge>
                           {license.attributes.uses !== undefined && (
                             <Badge variant="outline">

@@ -57,6 +57,7 @@ import { handleLoadError, handleCrudError } from '@/lib/utils/error-handling'
 import { CreateLicenseDialog } from './create-license-dialog'
 import { DeleteLicenseDialog } from './delete-license-dialog'
 import { EditLicenseDialog } from './edit-license-dialog'
+import { licenseActions } from '@/lib/licenses/actions'
 
 const PAGE_SIZES = [10, 25, 50, 100] as const
 const DEFAULT_PAGE_SIZE = 25
@@ -300,8 +301,8 @@ export function LicenseManagement() {
   }
 
   // Stats from currently loaded page
-  const activeCount = licenses.filter(l => l.attributes.status === 'active').length
-  const expiredCount = licenses.filter(l => l.attributes.status === 'expired').length
+  const activeCount = licenses.filter(l => l.attributes.status === 'ACTIVE').length
+  const expiredCount = licenses.filter(l => l.attributes.status === 'EXPIRED').length
   const totalUsage = licenses.reduce((acc, l) => acc + (l.attributes.uses || 0), 0)
 
   return (
@@ -490,7 +491,7 @@ export function LicenseManagement() {
                         variant="outline"
                         className={getStatusColor(license.attributes.status)}
                       >
-                        {license.attributes.status}
+                        {license.attributes.status.toLowerCase()}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -528,14 +529,15 @@ export function LicenseManagement() {
                             <Download className="mr-2 h-4 w-4" />
                             Generate Token
                           </DropdownMenuItem>
-                          {license.attributes.status === 'active' ? (
+                          {licenseActions(license).suspend && (
                             <DropdownMenuItem
                               onClick={() => handleSuspendLicense(license)}
                             >
                               <Pause className="mr-2 h-4 w-4" />
                               Suspend
                             </DropdownMenuItem>
-                          ) : (
+                          )}
+                          {licenseActions(license).reinstate && (
                             <DropdownMenuItem
                               onClick={() => handleReinstateLicense(license)}
                             >
@@ -543,7 +545,7 @@ export function LicenseManagement() {
                               Reinstate
                             </DropdownMenuItem>
                           )}
-                          {license.attributes.status === 'expired' && (
+                          {licenseActions(license).renew && (
                             <DropdownMenuItem
                               onClick={() => handleRenewLicense(license)}
                             >

@@ -89,7 +89,12 @@ export interface License extends KeygenResource {
   attributes: {
     name?: string;
     key: string;
-    status: 'active' | 'inactive' | 'expired' | 'suspended' | 'banned';
+    // Uppercase on the wire (License#status is a symbol, serialized as is),
+    // and six values: EXPIRING is a license within 3 days of its expiry.
+    status: 'ACTIVE' | 'INACTIVE' | 'EXPIRING' | 'EXPIRED' | 'SUSPENDED' | 'BANNED';
+    // Status shows only the most severe state; this says whether the
+    // license is suspended underneath (e.g. suspended and also expired).
+    suspended: boolean;
     uses: number;
     maxUses?: number;
     protected: boolean;
