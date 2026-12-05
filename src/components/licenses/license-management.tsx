@@ -38,7 +38,7 @@ import {
   MoreVertical,
   Key,
   Calendar,
-  Users,
+  CalendarClock,
   Activity,
   Pause,
   Play,
@@ -190,10 +190,28 @@ export function LicenseManagement() {
 
   const isLoading = loading
 
+  // Account-wide count of licenses expiring in the next 30 days (not just
+  // this page), from the list's total
+  const [expiringSoon, setExpiringSoon] = useState<number | null>(null)
+  const loadExpiringSoon = useCallback(async () => {
+    try {
+      // Keygen counts only paged requests, under links.meta
+      const response = await api.licenses.list({ page: { size: 1, number: 1 }, expiresWithin: '30d' })
+      const links = (response as { links?: { meta?: { count?: number } } }).links
+      setExpiringSoon(links?.meta?.count ?? response.meta?.count ?? 0)
+    } catch {
+      setExpiringSoon(null)
+    }
+  }, [api.licenses])
+
+  useEffect(() => {
+    loadExpiringSoon()
+  }, [loadExpiringSoon])
+
   // Refresh handler — used after CRUD operations
   const handleRefresh = useCallback(async () => {
-    await loadData()
-  }, [loadData])
+    await Promise.all([loadData(), loadExpiringSoon()])
+  }, [loadData, loadExpiringSoon])
 
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
@@ -303,7 +321,6 @@ export function LicenseManagement() {
   // Stats from currently loaded page
   const activeCount = licenses.filter(l => l.attributes.status === 'active').length
   const expiredCount = licenses.filter(l => l.attributes.status === 'expired').length
-  const totalUsage = licenses.reduce((acc, l) => acc + (l.attributes.uses || 0), 0)
 
   return (
     <div className="space-y-6 px-4 lg:px-6">
@@ -354,12 +371,12 @@ export function LicenseManagement() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Usage</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Expiring in 30 days</CardTitle>
+            <CalendarClock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalUsage}</div>
-            <p className="text-xs text-muted-foreground">Total activations</p>
+            <div className="text-2xl font-bold">{expiringSoon ?? '...'}</div>
+            <p className="text-xs text-muted-foreground">Due for renewal soon</p>
           </CardContent>
         </Card>
       </div>
