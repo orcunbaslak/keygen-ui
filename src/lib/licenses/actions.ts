@@ -16,16 +16,17 @@ export interface LicenseActions {
  * answers reinstate on any of those with 422 "is not suspended" (verified on
  * v1.7.5), which is what offering Reinstate for every non-ACTIVE license did.
  *
- * Renew needs the policy to have a duration, which the license does not
- * carry, so it is offered once the license is expiring or past its expiry;
- * Keygen's own message explains the rare policy that cannot renew.
+ * Renew is offered on any license with an expiry, not only an expiring one:
+ * Keygen extends the expiry by the policy's duration whenever asked, so a
+ * customer can pay ahead. A license without an expiry has nothing to extend.
+ * Renew also needs the policy to have a duration, which the license does
+ * not carry; Keygen's own message explains the rare policy that cannot.
  */
-export function licenseActions(license: License, now: Date = new Date()): LicenseActions {
-  const { suspended, status, expiry } = license.attributes
-  const expired = !!expiry && new Date(expiry).getTime() <= now.getTime()
+export function licenseActions(license: License): LicenseActions {
+  const { suspended, expiry } = license.attributes
   return {
     suspend: !suspended,
     reinstate: !!suspended,
-    renew: !!expiry && (status === 'EXPIRED' || status === 'EXPIRING' || expired),
+    renew: !!expiry,
   }
 }
