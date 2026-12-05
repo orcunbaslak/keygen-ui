@@ -51,7 +51,7 @@ export class KeygenApi {
   /**
    * Authenticate with email and password
    */
-  async authenticate(email: string, password: string, tokenName = 'Keygen UI Token'): Promise<string> {
+  async authenticate(email: string, password: string, tokenName = 'Keygen UI Token'): Promise<{ token: string; id: string }> {
     return this.client.authenticate(email, password, tokenName);
   }
 

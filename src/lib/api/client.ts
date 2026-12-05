@@ -23,6 +23,9 @@ export interface KeygenClientConfig {
   singleplayer?: boolean;
 }
 
+/** How long a dashboard sign-in lasts: its token and its cookie. */
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+
 export class KeygenClient {
   private config: KeygenClientConfig;
 
@@ -83,8 +86,10 @@ export class KeygenClient {
       ...headers,
     };
 
-    // Add authentication if token is available
-    if (this.config.token) {
+    // Add authentication if token is available, unless the caller sent its
+    // own (signing in sends Basic credentials, which a leftover token
+    // must not replace)
+    if (this.config.token && !requestHeaders.Authorization) {
       requestHeaders.Authorization = `Bearer ${this.config.token}`;
     }
 
@@ -228,12 +233,19 @@ export class KeygenClient {
   }
 
   /**
-   * Authenticate with email and password to get a token
+   * Authenticate with email and password to get a token. The token expires
+   * after `ttlSeconds` (default 7 days, the session cookie's lifetime)
+   * instead of never, and its id is returned so signing out can revoke it.
    */
-  async authenticate(email: string, password: string, tokenName = 'Keygen UI Token'): Promise<string> {
+  async authenticate(
+    email: string,
+    password: string,
+    tokenName = 'Keygen UI Token',
+    ttlSeconds = SESSION_TTL_SECONDS,
+  ): Promise<{ token: string; id: string }> {
     const credentials = Buffer.from(`${email}:${password}`).toString('base64');
 
-    const response = await this.request<{ attributes: { token: string } }>('/tokens', {
+    const response = await this.request<{ id: string; attributes: { token: string } }>('/tokens', {
       method: 'POST',
       headers: {
         Authorization: `Basic ${credentials}`,
@@ -243,6 +255,7 @@ export class KeygenClient {
           type: 'tokens',
           attributes: {
             name: tokenName,
+            expiry: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
           },
         },
       },
@@ -250,7 +263,7 @@ export class KeygenClient {
 
     if (response.data?.attributes?.token) {
       this.setToken(response.data.attributes.token);
-      return response.data.attributes.token;
+      return { token: response.data.attributes.token, id: response.data.id };
     }
 
     const authError: KeygenApiError = {
