@@ -300,8 +300,8 @@ export function LicenseManagement() {
   }
 
   // Stats from currently loaded page
-  const activeCount = licenses.filter(l => l.attributes.status === 'active').length
-  const expiredCount = licenses.filter(l => l.attributes.status === 'expired').length
+  const activeCount = licenses.filter(l => l.attributes.status.toUpperCase() === 'ACTIVE').length
+  const expiredCount = licenses.filter(l => l.attributes.status.toUpperCase() === 'EXPIRED').length
   const totalUsage = licenses.reduce((acc, l) => acc + (l.attributes.uses || 0), 0)
 
   return (
@@ -490,7 +490,7 @@ export function LicenseManagement() {
                         variant="outline"
                         className={getStatusColor(license.attributes.status)}
                       >
-                        {license.attributes.status}
+                        {license.attributes.status.toLowerCase()}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -528,7 +528,7 @@ export function LicenseManagement() {
                             <Download className="mr-2 h-4 w-4" />
                             Generate Token
                           </DropdownMenuItem>
-                          {license.attributes.status === 'active' ? (
+                          {license.attributes.status.toUpperCase() === 'ACTIVE' ? (
                             <DropdownMenuItem
                               onClick={() => handleSuspendLicense(license)}
                             >
@@ -543,7 +543,7 @@ export function LicenseManagement() {
                               Reinstate
                             </DropdownMenuItem>
                           )}
-                          {license.attributes.status === 'expired' && (
+                          {license.attributes.status.toUpperCase() === 'EXPIRED' && (
                             <DropdownMenuItem
                               onClick={() => handleRenewLicense(license)}
                             >
