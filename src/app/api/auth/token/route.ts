@@ -24,11 +24,13 @@ function tokenUrl(tokenId: string): string | null {
   return `${apiUrl}${prefix}/tokens/${encodeURIComponent(tokenId)}`
 }
 
-// GET — return whether a token exists (never expose the token itself)
+// GET — whether a token exists, and its Keygen id so Settings can tell this
+// session from the others. Never the token itself.
 export async function GET() {
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_NAME)?.value
-  return NextResponse.json({ hasToken: !!token })
+  const tokenId = token ? cookieStore.get(ID_COOKIE_NAME)?.value ?? null : null
+  return NextResponse.json({ hasToken: !!token, tokenId })
 }
 
 // POST — store a token in an httpOnly cookie
