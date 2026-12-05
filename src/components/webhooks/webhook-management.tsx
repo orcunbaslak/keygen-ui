@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Plus, Search, MoreHorizontal, Webhook as WebhookIcon, Trash2, Edit, Eye, Play, Pause, TestTube } from 'lucide-react'
+import { Plus, Search, MoreHorizontal, Webhook as WebhookIcon, Trash2, Edit, Eye, Play, Pause } from 'lucide-react'
 import { toast } from 'sonner'
 import { handleLoadError, handleCrudError } from '@/lib/utils/error-handling'
 import { CreateWebhookDialog } from './create-webhook-dialog'
@@ -68,17 +68,6 @@ export function WebhookManagement() {
         const next = new Set(prev)
         next.delete(webhook.id)
         return next
-      })
-    }
-  }
-
-  const handleTestWebhook = async (webhook: Webhook) => {
-    try {
-      await api.webhooks.test(webhook.id)
-      toast.success('Test webhook sent successfully')
-    } catch (error: unknown) {
-      handleCrudError(error, 'update', 'Webhook', {
-        customMessage: 'Failed to send test webhook'
       })
     }
   }
@@ -249,10 +238,6 @@ export function WebhookManagement() {
                             <DropdownMenuItem onClick={() => handleViewDetails(webhook)} className="gap-2">
                               <Eye className="h-4 w-4" />
                               View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleTestWebhook(webhook)} className="gap-2">
-                              <TestTube className="h-4 w-4" />
-                              Send Test
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleEdit(webhook)} className="gap-2">
                               <Edit className="h-4 w-4" />
