@@ -50,14 +50,14 @@ export function ActivateMachineDialog({ onMachineActivated }: ActivateMachineDia
   const loadInitialData = useCallback(async () => {
     try {
       setLoadingData(true)
-      // Load active licenses for machine activation
+      // Load licenses for machine activation
       const licensesResponse = await api.licenses.list({ 
         limit: 100,
-        // Only get active licenses
       })
-      setLicenses(licensesResponse.data?.filter(license => 
-        license.attributes.status === 'active'
-      ) || [])
+      // Not filtered by status: a fresh license is often INACTIVE until its
+      // first validation, and an EXPIRING one is still valid. Keygen's
+      // activate endpoint decides, and explains a refusal.
+      setLicenses(licensesResponse.data || [])
     } catch (error: unknown) {
       handleLoadError(error, 'licenses')
     } finally {
