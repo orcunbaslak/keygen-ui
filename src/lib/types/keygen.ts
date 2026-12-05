@@ -92,6 +92,8 @@ export interface License extends KeygenResource {
     status: 'active' | 'inactive' | 'expired' | 'suspended' | 'banned';
     uses: number;
     maxUses?: number;
+    /** Seat limit: machines that may be activated at once. null means no limit. */
+    maxMachines?: number | null;
     protected: boolean;
     floating: boolean;
     strict: boolean;

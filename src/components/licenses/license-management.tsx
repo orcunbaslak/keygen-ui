@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getKeygenApi } from '@/lib/api'
 import { License } from '@/lib/types/keygen'
+import { formatSeats, licenseSeats } from '@/lib/licenses/seats'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -437,7 +438,7 @@ export function LicenseManagement() {
                 <TableHead className="pl-6">License Key</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Usage</TableHead>
+                <TableHead>Seats</TableHead>
                 <TableHead>Expiry</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead className="w-[70px] pr-6">Actions</TableHead>
@@ -494,12 +495,17 @@ export function LicenseManagement() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <span className="tabular-nums">
-                        {license.attributes.uses || 0}
-                        {license.attributes.maxUses ? (
-                          <span className="text-muted-foreground"> / {license.attributes.maxUses}</span>
-                        ) : ''}
-                      </span>
+                      {(() => {
+                        const seats = licenseSeats(license)
+                        return (
+                          <span
+                            className={`tabular-nums ${seats.full ? 'font-medium text-amber-600 dark:text-amber-400' : ''}`}
+                            title={seats.max === null ? 'Machines in use (no limit)' : seats.full ? 'Every seat is in use' : 'Machines in use / seat limit'}
+                          >
+                            {formatSeats(seats)}
+                          </span>
+                        )
+                      })()}
                     </TableCell>
                     <TableCell>
                       {license.attributes.expiry
